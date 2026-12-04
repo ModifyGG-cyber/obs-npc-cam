@@ -199,7 +199,7 @@ g().Hooks.once('init', () => {
   textSetting('password', 'OBS password', 'OBS: Tools > WebSocket Server Settings > Show Connect Info > Server Password. Stored only in this browser.', '', reconnect);
   textSetting('npcScene', 'OBS scene', 'The exact name of the OBS scene with your camera. The portrait sits on top of the camera in this scene.', 'Camera');
   textSetting('sourceName', 'Portrait source', 'The OBS Browser source that shows the portrait. "Set up OBS" creates it. Show on cam turns it on, Back to my camera turns it off (the eye icon in OBS).', 'NPC Portrait');
-  textSetting('cameraSource', 'Camera source', 'Your webcam source in the same scene. It is hidden while an NPC is shown and comes back with Back to my camera. Leave empty to never touch it.', 'Camera');
+  textSetting('cameraSource', 'Camera source', 'Your webcam source in the same scene. It is never hidden (the portrait covers it instead); Back to my camera makes sure it is switched on. Leave empty to never touch it.', 'Camera');
   settings.register(MODULE_ID, 'showName', {
     name: 'Show the name',
     hint: "Show the token's name under the portrait (the name the players see on the token).",

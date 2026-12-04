@@ -96,11 +96,18 @@ describe('with a fake OBS', () => {
     expect(obs.scenes.get('Camera')).toEqual(['Webcam', 'NPC Portrait']);
 
     await showPortrait(client, settings, BASE, { img: 'worlds/w/elias.webp', name: 'Jackson Elias' });
+    // Someone put the portrait under the camera: showing moves it back on top.
+    obs.scenes.set('Camera', ['NPC Portrait', 'Webcam']);
+    await showPortrait(client, settings, BASE, { img: 'worlds/w/elias.webp', name: 'Jackson Elias' });
     const shown = obs.inputs.get('NPC Portrait')?.settings ?? {};
     expect(String(shown['url'])).toMatch(/^http:\/\/localhost:30000\/worlds\/w\/elias\.webp\?npc-cam=\d+$/);
     expect(shown['css']).toContain('content: "Jackson Elias"');
     expect(obs.enabled.get('Camera/NPC Portrait')).toBe(true);
-    expect(obs.enabled.get('Camera/Webcam')).toBe(false);
+    // The camera stays on; the portrait covers the whole canvas on top of it.
+    expect(obs.enabled.get('Camera/Webcam')).toBe(true);
+    expect(obs.scenes.get('Camera')?.at(-1)).toBe('NPC Portrait');
+    expect([...obs.transforms.values()][0]).toMatchObject({ positionX: 0, positionY: 0, boundsType: 'OBS_BOUNDS_STRETCH', boundsWidth: 1280, boundsHeight: 720 });
+    expect(shown['width']).toBe(1280);
     expect(obs.program).toBe('Camera');
 
     await backToCamera(client, settings);

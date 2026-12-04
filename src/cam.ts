@@ -10,7 +10,7 @@ export const MODULE_ID = 'obs-npc-cam';
 export interface CamSettings {
   npcScene: string;
   sourceName: string;
-  /** Your webcam source in the same scene, hidden while an NPC is shown. Empty: leave it alone. */
+  /** Your webcam source in the same scene. Never hidden; Back to my camera makes sure it is on. Empty: leave it alone. */
   cameraSource: string;
   showName: boolean;
 }
@@ -79,27 +79,48 @@ export async function showPortrait(client: ObsClient, settings: CamSettings, fou
   }
   const shown: Portrait = { img: portrait.img };
   if (settings.showName && portrait.name) shown.name = portrait.name;
+  const video = await client.request('GetVideoSettings');
+  const width = Number(video['baseWidth']) || 1920;
+  const height = Number(video['baseHeight']) || 1080;
   await client.request('SetInputSettings', {
     inputName: settings.sourceName,
-    inputSettings: { url: imageUrl(foundryBase, portrait.img), css: portraitCss(shown.name), is_local_file: false },
+    inputSettings: { url: imageUrl(foundryBase, portrait.img), css: portraitCss(shown.name), is_local_file: false, width, height },
     overlay: true
   });
-  // Portrait on first, then the camera off, so the stream never flashes empty.
+  // The camera is never hidden: hiding a camera source makes some cameras (NVIDIA Broadcast) come back black.
+  // Instead the portrait covers the whole canvas, on top of everything, with a black backdrop.
+  const itemId = await sceneItemId(client, settings, settings.sourceName);
+  await client.request('SetSceneItemTransform', {
+    sceneName: settings.npcScene,
+    sceneItemId: itemId,
+    sceneItemTransform: {
+      positionX: 0, positionY: 0, rotation: 0, alignment: 5,
+      boundsType: 'OBS_BOUNDS_STRETCH', boundsWidth: width, boundsHeight: height, boundsAlignment: 0,
+      cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0
+    }
+  });
+  const items = await client.request('GetSceneItemList', { sceneName: settings.npcScene });
+  const count = (items['sceneItems'] as unknown[] | undefined)?.length ?? 1;
+  await client.request('SetSceneItemIndex', { sceneName: settings.npcScene, sceneItemId: itemId, sceneItemIndex: Math.max(0, count - 1) });
+  if (settings.cameraSource) await setSourceVisible(client, settings, settings.cameraSource, true);
   await setSourceVisible(client, settings, settings.sourceName, true);
-  if (settings.cameraSource) await setSourceVisible(client, settings, settings.cameraSource, false);
 }
 
-/** Back to your own camera: camera source on, portrait source off. */
+/** Back to your own camera: portrait source off (and the camera source on, in case something hid it). */
 export async function backToCamera(client: ObsClient, settings: CamSettings): Promise<void> {
   if (settings.cameraSource) await setSourceVisible(client, settings, settings.cameraSource, true);
   await setSourceVisible(client, settings, settings.sourceName, false);
 }
 
-/** Shows or hides a source in the scene (the eye icon in OBS). */
-async function setSourceVisible(client: ObsClient, settings: CamSettings, sourceName: string, visible: boolean): Promise<void> {
+async function sceneItemId(client: ObsClient, settings: CamSettings, sourceName: string): Promise<number> {
   const item = await exists(client, 'GetSceneItemId', { sceneName: settings.npcScene, sourceName });
   if (!item) throw new ObsError(`The scene "${settings.npcScene}" has no source called "${sourceName}". Check the names in the OBS NPC Cam settings.`);
-  await client.request('SetSceneItemEnabled', { sceneName: settings.npcScene, sceneItemId: item['sceneItemId'], sceneItemEnabled: visible });
+  return Number(item['sceneItemId']);
+}
+
+/** Shows or hides a source in the scene (the eye icon in OBS). */
+async function setSourceVisible(client: ObsClient, settings: CamSettings, sourceName: string, visible: boolean): Promise<void> {
+  await client.request('SetSceneItemEnabled', { sceneName: settings.npcScene, sceneItemId: await sceneItemId(client, settings, sourceName), sceneItemEnabled: visible });
 }
 
 
