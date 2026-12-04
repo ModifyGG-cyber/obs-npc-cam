@@ -17,6 +17,7 @@ export class FakeObs {
   preview = '';
   readonly enabled = new Map<string, boolean>();
   readonly itemNames = new Map<number, string>();
+  readonly transforms = new Map<number, Record<string, unknown>>();
   private itemId(source: string): number {
     for (const [id, n] of this.itemNames) if (n === source) return id;
     const id = this.itemNames.size + 1;
@@ -112,6 +113,18 @@ export class FakeObs {
         if (!this.scenes.has(name('sceneName'))) throw new Error('no scene');
         this.enabled.set(`${name('sceneName')}/${this.itemNames.get(Number(data['sceneItemId'])) ?? ''}`, data['sceneItemEnabled'] === true);
         return {};
+      case 'SetSceneItemTransform':
+        this.transforms.set(Number(data['sceneItemId']), data['sceneItemTransform'] as Record<string, unknown>);
+        return {};
+      case 'GetSceneItemList':
+        return { sceneItems: (this.scenes.get(name('sceneName')) ?? []).map(sourceName => ({ sourceName })) };
+      case 'SetSceneItemIndex': {
+        const scene = this.scenes.get(name('sceneName')) ?? [];
+        const source = this.itemNames.get(Number(data['sceneItemId'])) ?? '';
+        scene.splice(scene.indexOf(source), 1);
+        scene.splice(Number(data['sceneItemIndex']), 0, source);
+        return {};
+      }
       case 'CreateSceneItem':
         this.scenes.get(name('sceneName'))?.push(name('sourceName'));
         return { sceneItemId: 2 };
